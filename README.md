@@ -5,6 +5,7 @@ Código das ferramentas grátis da [HarborKit](https://harborkit.shop/contabilid
 | Ferramenta | O que faz | Código |
 |---|---|---|
 | [Conciliação bancária com o e-Fatura](https://harborkit.shop/conciliacao-bancaria/) | Cruza o extrato do banco com o CSV de compras do e-Fatura e mostra os pagamentos sem fatura | [`src/reconcile.js`](src/reconcile.js) |
+| [Limpar o ficheiro do e-Fatura](https://harborkit.shop/exportar-faturas-e-fatura/) | Junta vários CSV do e-Fatura sem duplicados e cria um Excel com totais por fornecedor | [`src/efatura.js`](src/efatura.js) |
 | [Abrir ficheiro SAF-T (PT)](https://harborkit.shop/ficheiro-saft/) | Lê o XML e passa vendas, IVA, clientes e lançamentos para Excel ou CSV | [`src/saft-worker.js`](src/saft-worker.js), [`src/book.js`](src/book.js) |
 | [Validar NIF](https://harborkit.shop/validar-nif/) | Confere o dígito de controlo de um número ou de uma lista | [`src/nif.js`](src/nif.js) |
 
@@ -25,6 +26,7 @@ As páginas carregam um contador de visitas da Cloudflare, sem cookies. O formul
 ## Regras da conciliação
 
 - Uma fatura nunca é usada em dois pagamentos.
+- Pode juntar vários ficheiros do e-Fatura. Os documentos repetidos contam uma vez e há um aviso quando um ficheiro tem 300 ou mais documentos, porque a pesquisa do portal pode ter sido cortada.
 - Os casos com várias faturas possíveis, nome diferente, datas afastadas mais de três dias ou diferença de cêntimos ficam a rever. Nada é aceite em silêncio.
 - Um pagamento pode liquidar duas faturas do mesmo fornecedor.
 

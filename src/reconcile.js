@@ -44,7 +44,7 @@ const invoiceExample = `data;entidade;valor;fatura
 24/03/2026;Aluguer Voltirama;-216,30;FT 53
 30/03/2026;Florestíria;1460,00;FT 104`;
 
-function cents(value) {
+function cents(value, allowZero = false) {
   let s = value.trim().replace(/\s*(€|EUR)$/i,"").replace(/^−/,"-");
   if (/^\(.*\)$/.test(s)) s = "-" + s.slice(1,-1);
   const suffix = /^(\d[\d.,\s]*?)\s*([DC+-])$/i.exec(s);
@@ -55,7 +55,7 @@ function cents(value) {
   if (!/^[+-]?\d+([.,]\d\d?)?$/.test(s)) throw Error("valor inválido");
   const [whole, fraction = ""] = s.split(/[.,]/);
   const amount = Number(whole + fraction.padEnd(2, "0"));
-  if (!Number.isSafeInteger(amount) || !amount) throw Error("valor inválido ou nulo");
+  if (!Number.isSafeInteger(amount) || (!amount && !allowZero)) throw Error("valor inválido ou nulo");
   return amount;
 }
 
@@ -127,23 +127,34 @@ function detect(grid, invoices) {
     if (!signed && !split) continue;
     const purchase = invoices && (normalize(row[c.name]) === "emitente" || c.type != null);
     if (invoices && (c.id == null || (purchase && (c.type == null || c.status == null)))) continue;
-    return {...c, start:index+1, purchase};
+    const extra = {};
+    if (purchase) {
+      const fields = row.map(normalize);
+      for (const [key,title] of Object.entries({nif:"nif",vat:"iva",base:"base tributavel",sector:"setor",
+        seller:"comunicacao emitente",buyer:"comunicacao adquirente"}))
+        extra[key] = fields.indexOf(title);
+    }
+    return {...c, ...extra, start:index+1, purchase};
   }
 }
 
-function readRows(grid, map) {
+function readRows(grid, map, {keepCancelled=false, clean=false} = {}) {
   if (!map) throw Error("Selecione as colunas do ficheiro.");
   const rows = [], excluded = {};
   const exclude = reason => excluded[reason] = (excluded[reason] || 0)+1;
   const side = s => !s || s === "-" || /^[-+]?0+([.,]00?)?( ?€)?$/.test(s) ? 0 : Math.abs(cents(s));
   let first = Infinity, last = -Infinity;
+  let documents = 0;
   for (const row of grid.rows.slice(map.start)) {
     const get = key => row[map[key]] || "";
     const rawDate = get("date");
-    if (/anulad|cancelad/.test(normalize(get("status")))) { exclude("documentos anulados"); continue; }
+    if (!rawDate && row.length === 13 && row[3] === "Nota" && row[4] === limitText) continue;
+    const cancelled = /anulad|cancelad/.test(normalize(get("status")));
     if (!/\d/.test(rawDate) && row.some(s => /^(totais|total|saldo (final|inicial))\b/.test(normalize(s)))) {
       exclude("totais ou saldos"); continue;
     }
+    if (map.purchase && (get("id") || rawDate || cancelled)) documents++;
+    if (cancelled && !(map.purchase && keepCancelled)) { exclude("documentos anulados"); continue; }
     try {
       if (!grid.excel && map.start && row.length !== grid.rows[map.start-1].length)
         throw Error("número de colunas diferente do cabeçalho");
@@ -152,7 +163,7 @@ function readRows(grid, map) {
       const d = serial ? Math.floor(Number(rawDate)) - (grid.mac ? 24107 : 25569) : day(rawDate);
       const item = {day:d, name:get("name"), id:get("id") || undefined};
       if (!item.name || (map.id != null && !item.id)) throw Error("descrição ou número em falta");
-      if (map.value != null) item.cents = cents(get("value"));
+      if (map.value != null) item.cents = cents(get("value"),clean || cancelled);
       else {
         const debit = side(get("debit")), credit = side(get("credit"));
         if (!!debit === !!credit) throw Error("débito e crédito inválidos");
@@ -165,13 +176,71 @@ function readRows(grid, map) {
         item.cents = Math.abs(item.cents) * (type === "nota de credito" ? 1 : -1);
         const issuer = /^(\d{9})\s*-\s*(.+)$/.exec(item.name);
         if (issuer) { item.nif = issuer[1]; item.name = issuer[2]; }
+        else if (/^\d{9}$/.test(get("nif"))) item.nif = get("nif");
+        if (cancelled) item.cancelled = true;
+        if (clean) {
+          const amount = key => get(key) ? Math.abs(cents(get(key),true)) * (type === "nota de credito" ? -1 : 1) : "";
+          Object.assign(item,{type:get("type"),status:get("status"),vat:amount("vat"),base:amount("base"),
+            sector:get("sector"),seller:get("seller"),buyer:get("buyer")});
+        }
       }
       rows.push(item);
       first = Math.min(first,d);
       last = Math.max(last,d);
-    } catch (e) { exclude(e.message); }
+    } catch (e) { exclude(cancelled && !clean ? "documentos anulados" : e.message); }
   }
-  return {rows, excluded, first, last};
+  return {rows, excluded, first, last, documents};
+}
+
+function documentKey(item) {
+  return JSON.stringify([item.nif || normalize(item.name), item.id.trim().toLowerCase()]);
+}
+
+function mergeInvoices(parts, clean=false) {
+  const seen = new Map(), unique = [], excluded = {};
+  let duplicates = 0, conflicts = 0, newest = -Infinity;
+  for (const part of parts) {
+    for (const [reason,n] of Object.entries(part.excluded)) excluded[reason] = (excluded[reason] || 0)+n;
+    if (part.documents) newest = Math.max(newest,part.last);
+    for (const item of part.rows) {
+      if (!item.id) { unique.push(item); continue; }
+      const key = documentKey(item);
+      if (!seen.has(key)) seen.set(key,new Map());
+      const totals = seen.get(key);
+      if (totals.has(item.cents)) {
+        duplicates++;
+        // Uma anulação prevalece sobre uma cópia anterior do documento.
+        if (item.cancelled) unique[totals.get(item.cents)] = item;
+        continue;
+      }
+      if (totals.size === 1) conflicts++;
+      totals.set(item.cents,unique.length);
+      unique.push(item);
+    }
+  }
+  const rows = clean ? unique : unique.filter(d => !d.cancelled);
+  const cancelled = unique.length - rows.length;
+  if (cancelled) excluded["documentos anulados"] = (excluded["documentos anulados"] || 0)+cancelled;
+  let first = Infinity, last = -Infinity;
+  for (const row of rows) {
+    first = Math.min(first,row.day);
+    last = Math.max(last,row.day);
+  }
+  return {rows,first,last,excluded,duplicates,conflicts,newest,limited:parts.some(p => p.documents >= 300)};
+}
+
+function mergeNote(result) {
+  return "Duplicados ignorados (" + result.duplicates + ")." + (result.conflicts ?
+    " Há documentos do mesmo fornecedor com o mesmo número e totais diferentes. Mantivemos todos. Confira os valores." : "");
+}
+
+function communicationDeadline(bankEnd) {
+  const end = new Date(bankEnd * 86400000);
+  return Date.UTC(end.getUTCFullYear(),end.getUTCMonth()+1,5)/86400000;
+}
+
+function beforeDeadline(bankEnd, newest) {
+  return Number.isFinite(newest) && newest <= communicationDeadline(bankEnd);
 }
 
 function parseCSV(text, invoices = false) {
@@ -198,7 +267,7 @@ function reconcile(bank, invoices) {
   invoices.forEach((item, index) => {
     const key = item.nif || normalize(item.name);
     if (item.id) {
-      const identity = key + "|" + item.id.trim().toLowerCase();
+      const identity = documentKey(item) + "|" + item.cents;
       if (identities.has(identity)) throw Error("Há uma fatura repetida para a mesma entidade. Verifique a lista de faturas.");
       identities.add(identity);
     }
@@ -326,7 +395,9 @@ function unpaid(results, invoices) {
   return invoices.filter(d => !assigned.has(d));
 }
 
-function exportCSV(results, invoices) {
+const limitText = "Pelo menos um ficheiro do e-Fatura tem 300 ou mais documentos. A lista pode estar incompleta. Os documentos assinalados como em falta podem existir no e-Fatura.";
+
+function exportCSV(results, invoices, limited=false) {
   function cell(value) {
     if (typeof value === "number") return (value/100).toFixed(2).replace(".",",");
     let s = String(value ?? "");
@@ -343,15 +414,17 @@ function exportCSV(results, invoices) {
   }
   for (const r of results) line(r.movement,r.status,r.reason,r.invoices);
   for (const d of unpaid(results,invoices)) line(null,"sem pagamento encontrado","",[d]);
+  if (limited) line(null,"Nota",limitText,[]);
   return "\uFEFF" + rows.map(row => row.map(cell).join(";")).join("\r\n") + "\r\n";
 }
 
-if (typeof module !== "undefined") module.exports = {fileGrid,csvGrid,columns,detect,readRows,unpaid,exportCSV,cents, day, parseCSV, reconcile, bankExample, invoiceExample};
-if (typeof document !== "undefined") initDemo();
+if (typeof module !== "undefined") module.exports = {mergeInvoices,beforeDeadline,fileGrid,csvGrid,columns,detect,readRows,unpaid,exportCSV,cents, day, parseCSV, reconcile, bankExample, invoiceExample};
+if (typeof document !== "undefined" && document.getElementById("bank-file")) initDemo();
 
 function initDemo() {
   const $ = id => document.getElementById(id);
 
+  $("limit-text").textContent = limitText;
   const statuses = [matched, review, missing, exempt];
   let bank, invoices, results, filter;
   function add(parent, tag, text = "", className = "") {
@@ -387,6 +460,9 @@ function initDemo() {
   const keys = ["bank","invoice"];
   const data = {}, errors = {}, requests = {bank:0, invoice:0};
   function refresh() {
+    $("limit").hidden = !data.invoice?.limited;
+    $("preview").before($("limit"));
+    $("deadline").textContent = "";
     $("output").hidden = true;
     $("announcement").textContent = "";
     $("error").textContent = keys.map(k => errors[k]).filter(Boolean).join(" ");
@@ -396,21 +472,28 @@ function initDemo() {
     if (!ready) return;
     const {bank:b,invoice:i} = data;
     if (b.last < i.first || i.last < b.first)
-      $("warning").textContent = "Os períodos dos dois ficheiros não se sobrepõem. Confira as datas antes de continuar.";
+      $("warning").textContent = "Os períodos do extrato e das faturas não se sobrepõem. Confira as datas antes de continuar.";
+    if (beforeDeadline(b.last,i.newest))
+      $("deadline").textContent = "Algumas faturas podem ainda não ter sido comunicadas. O prazo para o último mês do extrato vai até " + date({day:communicationDeadline(b.last)}) + ".";
     load(b.rows,i.rows,"Os meus ficheiros");
   }
 
-  function show(key, grid, map) {
-    const result = data[key] = readRows(grid,map);
-    const {rows,first,last,excluded} = result;
+  function show(key,parts) {
     const info = $(key+"-info");
     info.replaceChildren();
+    delete data[key];
+    delete errors[key];
+    if (parts.some(p => !p.map)) return refresh();
+    const result = data[key] = key === "bank" ? parts[0].result : mergeInvoices(parts.map(p => p.result));
+    const {rows,first,last,excluded} = result;
+    if (key === "invoice") add(info,"small",mergeNote(result));
+    const {grid,map} = parts[0];
     add(info,"small","Registos importados (" + rows.length + ")" +
       (rows.length ? " · " + date({day:first}) + " a " + date({day:last}) : ""));
     const skipped = Object.values(excluded).reduce((a,b) => a+b,0);
     add(info,"small","Linhas excluídas (" + skipped + ") " +
       Object.entries(excluded).map(([reason,n]) => reason + " (" + n + ")").join(", "));
-    if (map.start > 0) {
+    if (parts.length === 1 && map.start > 0) {
       const header = grid.rows[map.start-1];
       const indexes = [map.date,map.name,map.value,map.debit,map.credit].filter(i => i != null);
       add(info,"small","Colunas usadas · " + indexes.map(i => (i+1) + " " + (header[i] || "")).join(" · "));
@@ -421,8 +504,8 @@ function initDemo() {
     refresh();
   }
 
-  function chooser(key,grid) {
-    const box = $(key+"-map"), invoices = key === "invoice";
+  function chooser(key,parts,part) {
+    const {box,grid} = part, invoices = key === "invoice";
     box.replaceChildren();
     add(box,"strong","Escolha as colunas e a primeira linha de dados.");
     const wrap = add(box,"div","","scroll");
@@ -485,18 +568,20 @@ function initDemo() {
       map.currency = header.currency;
       map.status ??= header.status;
       map.id ??= invoices ? header.id : undefined;
-      box.replaceChildren();
-      show(key,grid,map);
-      edit(key,grid);
+      applyMap(key,parts,part,map);
     };
   }
-  function edit(key,grid) {
-    add($(key+"-map"),"button","Alterar colunas").onclick = () => {
-      delete data[key];
-      $(key+"-info").replaceChildren();
-      refresh();
-      chooser(key,grid);
+  function applyMap(key,parts,part,map) {
+    const {box,grid} = part;
+    box.replaceChildren();
+    part.map = map;
+    part.result = readRows(grid,map,{keepCancelled:true});
+    add(box,"button","Alterar colunas").onclick = () => {
+      part.map = null;
+      show(key,parts);
+      chooser(key,parts,part);
     };
+    show(key,parts);
   }
   function reset() {
     for (const key of keys) {
@@ -504,31 +589,36 @@ function initDemo() {
       delete data[key];
       delete errors[key];
       $(key+"-file").value = "";
-      $(key+"-name").textContent = "Escolher ficheiro";
+      $(key+"-name").textContent = key === "bank" ? "Escolher ficheiro" : "Escolher um ou mais ficheiros";
       $(key+"-info").replaceChildren();
       $(key+"-map").replaceChildren();
     }
-    $("warning").textContent = "";
+    $("limit").hidden = true;
+    $("deadline").textContent = $("warning").textContent = "";
     $("preview").hidden = false;
     load(parseCSV(bankExample), parseCSV(invoiceExample,true), "Exemplo, Lda. · Março de 2026 · Dados inventados");
   }
   async function upload(event) {
-    const input = event.target, key = input.id.split("-")[0], file = input.files[0];
+    const input = event.target, key = input.id.split("-")[0], files = [...input.files];
     const request = ++requests[key];
     delete data[key];
     delete errors[key];
-    $(key+"-name").textContent = file?.name || "Escolher ficheiro";
+    $(key+"-name").textContent = files.map(f => f.name).join(" · ") || (key === "bank" ? "Escolher ficheiro" : "Escolher um ou mais ficheiros");
     $(key+"-map").replaceChildren();
     $(key+"-info").replaceChildren();
     refresh();
-    if (!file) return;
+    if (!files.length) return;
     try {
-      const grid = await fileGrid(file);
+      const parts = await Promise.all(files.map(async file => ({name:file.name,grid:await fileGrid(file)})));
       if (request !== requests[key]) return;
-      const map = detect(grid,key === "invoice");
-      if (!map) return chooser(key,grid);
-      show(key,grid,map);
-      edit(key,grid);
+      const parent = $(key+"-map");
+      for (const part of parts) {
+        if (parts.length > 1) add(parent,"small",part.name);
+        part.box = add(parent,"div");
+        const map = detect(part.grid,key === "invoice");
+        if (!map) chooser(key,parts,part);
+        else applyMap(key,parts,part,map);
+      }
     } catch (err) {
       if (request !== requests[key]) return;
       errors[key] = (key === "bank" ? "Extrato. " : "Faturas. ") + err.message;
@@ -550,7 +640,7 @@ function initDemo() {
   else $("reset").onclick = () => { reset(); $("run").click(); };
   $("export").onclick = () => {
     const link = document.createElement("a");
-    link.href = URL.createObjectURL(new Blob([exportCSV(results,invoices)], {type:"text/csv;charset=utf-8"}));
+    link.href = URL.createObjectURL(new Blob([exportCSV(results,invoices,data.invoice?.limited)], {type:"text/csv;charset=utf-8"}));
     link.download = "conciliacao.csv";
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
@@ -566,6 +656,7 @@ function initDemo() {
     }
     filter = "";
     $("output").hidden = false;
+    $("summary").after($("limit"));
     $("ledger").scrollTop = 0;
     render();
     $("summary").focus();

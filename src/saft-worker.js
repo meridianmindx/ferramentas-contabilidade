@@ -1,6 +1,6 @@
 "use strict";
 
-if (typeof importScripts === "function") importScripts("xlsx.js","tables.js","book.js");
+if (typeof importScripts === "function") importScripts(...["xlsx.js","tables.js","book.js"].map(f => f + self.location.search));
 
 const entities = {amp:"&",lt:"<",gt:">",apos:"'",quot:'"'};
 const unescapeXML = s => s.replace(/&(amp|lt|gt|apos|quot|#x[\da-fA-F]+|#\d+);/g,
