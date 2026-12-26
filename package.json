@@ -1,0 +1,10 @@
+{
+    "name": "ferramentas-contabilidade",
+    "version": "1.0.0",
+    "private": true,
+    "description": "Conciliação bancária, SAF-T (PT) e NIF no navegador",
+    "license": "MIT",
+    "scripts": {
+        "test": "node --test"
+    }
+}
