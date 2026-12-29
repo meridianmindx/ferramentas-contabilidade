@@ -4,6 +4,7 @@ Código das ferramentas grátis da [HarborKit](https://harborkit.shop/contabilid
 
 | Ferramenta | O que faz | Código |
 |---|---|---|
+| [Comunicação de inventários à AT](https://harborkit.shop/comunicacao-inventarios/) | Cria e verifica o ficheiro de stock de fim de ano, em CSV ou XML, nas versões 1_02 e 2_01 | [`src/inventario.js`](src/inventario.js) |
 | [Conciliação bancária com o e-Fatura](https://harborkit.shop/conciliacao-bancaria/) | Cruza o extrato do banco com o CSV de compras do e-Fatura e mostra os pagamentos sem fatura | [`src/reconcile.js`](src/reconcile.js) |
 | [Limpar o ficheiro do e-Fatura](https://harborkit.shop/exportar-faturas-e-fatura/) | Junta vários CSV do e-Fatura sem duplicados e cria um Excel com totais por fornecedor | [`src/efatura.js`](src/efatura.js) |
 | [Abrir ficheiro SAF-T (PT)](https://harborkit.shop/ficheiro-saft/) | Lê o XML e passa vendas, IVA, clientes e lançamentos para Excel ou CSV | [`src/saft-worker.js`](src/saft-worker.js), [`src/book.js`](src/book.js) |
@@ -21,6 +22,7 @@ As páginas carregam um contador de visitas da Cloudflare, sem cookies. O formul
 
 - **Extratos:** CSV e `.xlsx` com colunas de data, descrição e valor, ou débito e crédito. Reconhece nomes de colunas habituais e deixa escolher as colunas quando não tem a certeza.
 - **e-Fatura:** o CSV de faturas do adquirente, com as colunas Setor, Emitente, Nº Fatura / ATCUD, Tipo, Data Emissão, Total, IVA, Base Tributável e Situação. Os documentos anulados ficam de fora e as notas de crédito contam ao contrário.
+- **Inventários:** Excel, CSV, TXT ou XML. O CSV e o XML criados a partir dos exemplos da AT são iguais aos originais, e o XML é validado com os esquemas oficiais nos testes.
 - **SAF-T (PT):** versão 1.04_01, em Windows-1252 ou UTF-8, incluindo ZIP com um XML. Testado com ficheiros públicos criados pelo Primavera, TOConline e KeyInvoice. Também abre outras versões, mas essas só foram testadas com ficheiros de exemplo nossos.
 
 ## Regras da conciliação
