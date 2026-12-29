@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ns:StockFile xmlns:doc="urn:schemas-basda-org:schema-extensions:documentation"
+    xmlns:ns="urn:StockFile:PT_1_02"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+    <ns:StockHeader>
+        <ns:FileVersion>1_02</ns:FileVersion>
+        <ns:TaxRegistrationNumber>123456789</ns:TaxRegistrationNumber>
+        <ns:FiscalYear>2014</ns:FiscalYear>
+        <ns:EndDate>2014-12-31</ns:EndDate>
+        <ns:NoStock>false</ns:NoStock>
+    </ns:StockHeader>
+    <ns:Stock>
+        <ns:ProductCategory>M</ns:ProductCategory>
+        <ns:ProductCode>1234</ns:ProductCode>
+        <ns:ProductDescription>Batatas</ns:ProductDescription>
+        <ns:ProductNumberCode>11111115</ns:ProductNumberCode>
+        <ns:ClosingStockQuantity>500.4567</ns:ClosingStockQuantity>
+        <ns:UnitOfMeasure>Kg</ns:UnitOfMeasure>
+    </ns:Stock>
+    <ns:Stock>
+        <ns:ProductCategory>M</ns:ProductCategory>
+        <ns:ProductCode>5678</ns:ProductCode>
+        <ns:ProductDescription>Alface</ns:ProductDescription>
+        <ns:ProductNumberCode>22222220</ns:ProductNumberCode>
+        <ns:ClosingStockQuantity>100</ns:ClosingStockQuantity>
+        <ns:UnitOfMeasure>Caixas</ns:UnitOfMeasure>
+    </ns:Stock>
+</ns:StockFile>

@@ -1,22 +1,27 @@
 "use strict";
 
-function splitCSV(text, sep) {
+function splitCSV(text, sep, sourceLines) {
   const source = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n") + "\n";
   const rows = [];
-  let fields = [], field = "", quoted = false, closed = false, line = 0;
+  let fields = [], field = "", quoted = false, closed = false, line = 0, start = 1;
   for (let i = 0; i < source.length; i++) {
     const ch = source[i];
     if (quoted) {
+      if (ch === "\n") line++;
       if (ch !== '"') field += ch;
       else if (source[i+1] === '"') { field += '"'; i++; }
       else { quoted = false; closed = true; }
     } else if (ch === sep || ch === "\n") {
-      fields.push(field.trim());
+      fields.push(sourceLines ? field : field.trim());
       field = "";
       closed = false;
       if (ch !== "\n") continue;
       line++;
-      if (fields.some(Boolean)) rows.push(fields);
+      if (fields.some(s => s.trim())) {
+        rows.push(fields);
+        sourceLines?.push(start);
+      }
+      start = line+1;
       fields = [];
     } else if (ch === '"' && !field.trim() && !closed) { field = ""; quoted = true; }
     else if (closed && /\s/.test(ch)) continue;
@@ -75,7 +80,7 @@ function openArchive(buffer, budget = 64 * 1024 * 1024) {
   return {files, read};
 }
 
-async function readWorkbook(buffer) {
+async function readWorkbook(buffer, sourceLines, numeric) {
   const {files, read:xml} = openArchive(buffer);
   const entities = {amp:"&", lt:"<", gt:">", apos:"'", quot:'"'};
   const decode = s => s.replace(/&(amp|lt|gt|apos|quot|#x[\da-f]+|#\d+);/gi,
@@ -98,8 +103,10 @@ async function readWorkbook(buffer) {
     const path = targets.get(attr(sheet,"[\\w.-]+:id"));
     if (path?.includes("chartsheets/")) continue;
     const rows = [];
-    for (const [,content] of (await xml(path)).matchAll(/<row\b[^>]*?(?:\/>|>([\s\S]*?)<\/row>)/g)) {
-      const row = [];
+    let line = 0;
+    for (const [,rowAttrs,content] of (await xml(path)).matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)) {
+      const row = [], numbers = [];
+      if (sourceLines) line = Number(attr(rowAttrs,"r")) || line+1;
       for (const [,attrs,body=""] of (content || "").matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
         const letters = attr(attrs,"r").match(/^[A-Z]+/)?.[0];
         const col = letters ? [...letters].reduce((n,c) => n*26 + c.charCodeAt(0)-64,0)-1 : row.length;
@@ -108,9 +115,14 @@ async function readWorkbook(buffer) {
         const type = attr(attrs,"t");
         const value = type === "inlineStr" ? strings(body) : type === "s" ? shared[Number(v)] : v;
         if (value === undefined) throw Error();
-        row[col] = value.trim();
+        if (numeric && (!type || type==="n")) numbers.push(col);
+        row[col] = sourceLines ? value : value.trim();
       }
-      if (row.some(Boolean)) rows.push(Array.from(row, s => s || ""));
+      if (row.some(s => s.trim())) {
+        rows.push(Array.from(row, s => s || ""));
+        sourceLines?.push(line);
+        numeric?.push(numbers);
+      }
     }
     if (rows.length) return {rows, mac, excel:true};
   }

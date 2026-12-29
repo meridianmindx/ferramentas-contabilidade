@@ -39,7 +39,7 @@ function checkNumbers(values) {
 }
 
 if (typeof module !== "undefined") module.exports = {checkNumbers,pastedNumbers};
-if (typeof document !== "undefined") {
+if (typeof document !== "undefined" && document.getElementById("numbers")) {
   const el = id=>document.getElementById(id);
   const headers = ["NIF","Dígito de controlo","Repetido"];
   let grid = [], results = [], page = 0, version = 0;

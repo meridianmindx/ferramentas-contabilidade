@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ns:StockFile xmlns:doc="urn:schemas-basda-org:schema-extensions:documentation"
+    xmlns:ns="urn:StockFile:PT_2_01"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+    <ns:StockHeader>
+        <ns:FileVersion>2_01</ns:FileVersion>
+        <ns:TaxRegistrationNumber>123456789</ns:TaxRegistrationNumber>
+        <ns:FiscalYear>2020</ns:FiscalYear>
+        <ns:EndDate>2020-12-31</ns:EndDate>
+        <ns:NoStock>false</ns:NoStock>
+    </ns:StockHeader>
+    <ns:Stock>
+        <ns:ProductCategory>M</ns:ProductCategory>
+        <ns:ProductCode>1234</ns:ProductCode>
+        <ns:ProductDescription>Garrafa reutilizável</ns:ProductDescription>
+        <ns:ProductNumberCode>11111115</ns:ProductNumberCode>
+        <ns:ClosingStockQuantity>500</ns:ClosingStockQuantity>
+        <ns:UnitOfMeasure>Un</ns:UnitOfMeasure>
+        <ns:ClosingStockValue>750.00</ns:ClosingStockValue>
+    </ns:Stock>
+    <ns:Stock>
+        <ns:ProductCategory>P</ns:ProductCategory>
+        <ns:ProductCode>P1123</ns:ProductCode>
+        <ns:ProductDescription>Maçã Golden</ns:ProductDescription>
+        <ns:ProductNumberCode>33333335</ns:ProductNumberCode>
+        <ns:ClosingStockQuantity>5000.35</ns:ClosingStockQuantity>
+        <ns:UnitOfMeasure>Kg</ns:UnitOfMeasure>
+        <ns:ClosingStockValue>4500.315</ns:ClosingStockValue>
+    </ns:Stock>
+    <ns:Stock>
+        <ns:ProductCategory>A</ns:ProductCategory>
+        <ns:ProductCode>25GH2</ns:ProductCode>
+        <ns:ProductDescription>Sumo de maçã; sem aditivos</ns:ProductDescription>
+        <ns:ProductNumberCode>44444440</ns:ProductNumberCode>
+        <ns:ClosingStockQuantity>6025</ns:ClosingStockQuantity>
+        <ns:UnitOfMeasure>Lt</ns:UnitOfMeasure>
+        <ns:ClosingStockValue>8133.75</ns:ClosingStockValue>
+    </ns:Stock>
+    <ns:Stock>
+        <ns:ProductCategory>S</ns:ProductCategory>
+        <ns:ProductCode>L0001</ns:ProductCode>
+        <ns:ProductDescription>Caroços</ns:ProductDescription>
+        <ns:ProductNumberCode>55555504</ns:ProductNumberCode>
+        <ns:ClosingStockQuantity>200</ns:ClosingStockQuantity>
+        <ns:UnitOfMeasure>Kg</ns:UnitOfMeasure>
+        <ns:ClosingStockValue>2.00</ns:ClosingStockValue>
+    </ns:Stock>
+    <ns:Stock>
+        <ns:ProductCategory>B</ns:ProductCategory>
+        <ns:ProductCode>5678</ns:ProductCode>
+        <ns:ProductDescription>Novilhos "Mertolenga" (criação para abate)</ns:ProductDescription>
+        <ns:ProductNumberCode>22222220</ns:ProductNumberCode>
+        <ns:ClosingStockQuantity>100</ns:ClosingStockQuantity>
+        <ns:UnitOfMeasure>UN</ns:UnitOfMeasure>
+        <ns:ClosingStockValue>95000.00</ns:ClosingStockValue>
+    </ns:Stock>
+</ns:StockFile>

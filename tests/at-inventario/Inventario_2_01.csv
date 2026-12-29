@@ -1,0 +1,6 @@
+ProductCategory;ProductCode;ProductDescription;ProductNumberCode;ClosingStockQuantity;UnitOfMeasure;ClosingStockValue
+M;1234;Garrafa reutilizável;11111115;500;Un;750,00
+P;P1123;Maçã Golden;33333335;5000,35;Kg;4500,315
+A;25GH2;"Sumo de maçã; sem aditivos";44444440;6025;Lt;8133,75
+S;L0001;Caroços;55555504;200;Kg;2,00
+B;5678;"Novilhos ""Mertolenga"" (criação para abate)";22222220;100;Un;95000,00

@@ -1,0 +1,5 @@
+ProductCategory;ProductCode;ProductDescription;ProductNumberCode;ClosingStockQuantity;UnitOfMeasure
+M;1234;Batatas;11111115;500,4567;Kg
+M;5678;Alface;22222220;100;Caixa
+P;P1123;Maçã Golden;33333335;50;Caixa
+S;L0001;Caroços;44444440;200;Kg
